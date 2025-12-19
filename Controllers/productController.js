@@ -1,98 +1,109 @@
 const Product = require("../Models/ProductModel");
 
-/* GET ALL PRODUCTS */
 exports.getProducts = async (req, res) => {
   try {
     const products = await Product.find({ status: "available" });
 
-    res.status(200).json({
-      status: "Success",
-      length: products.length,
-      data: products,
+    res.json({
+      success: true,
+      message: `Found ${products.length} available products`,
+      count: products.length,
+      products
     });
   } catch (err) {
     res.status(500).json({
-      status: "Fail",
-      message: err.message,
+      success: false,
+      message: "Unable to fetch products. Please try again."
     });
   }
 };
 
-/* ADD NEW PRODUCT */
 exports.addProduct = async (req, res) => {
   try {
     const newProduct = await Product.create(req.body);
 
     res.status(201).json({
-      status: "Success",
-      message: "Product added successfully",
-      data: newProduct,
+      success: true,
+      message: `${newProduct.name} has been added to our store!`,
+      product: newProduct
     });
   } catch (err) {
     res.status(400).json({
-      status: "Fail",
-      message: err.message,
+      success: false,
+      message: "Failed to add product. Please check all required fields."
     });
   }
 };
 
-/* GET products by category */
 exports.getAllProducts = async (req, res) => {
   try {
     const { category } = req.params;
-
     const products = await Product.find({ category });
 
-    res.status(200).json({
-      status: "Successful",
-      length: products.length,
-      data: products,
+    res.json({
+      success: true,
+      message: `Found ${products.length} products in ${category} category`,
+      count: products.length,
+      products
     });
   } catch (err) {
     res.status(500).json({
-      status: "Fail",
-      message: err.message,
+      success: false,
+      message: "Unable to fetch products. Please try again."
     });
   }
 };
 
-/* BUY PRODUCT */
 exports.buyProduct = async (req, res) => {
   try {
     const product = await Product.findById(req.params.id);
 
-    if (!product || product.status === "sold") {
+    if (!product) {
+      return res.status(404).json({
+        success: false,
+        message: "Product not found"
+      });
+    }
+
+    if (product.status === "sold") {
       return res.status(400).json({
-        status: "Fail",
-        message: "Product not available",
+        success: false,
+        message: "Sorry, this product is already sold"
       });
     }
 
     Object.assign(product, req.body, { status: "sold" });
     await product.save();
 
-    res.status(200).json({
-      status: "Success",
-      message: "Product purchased successfully",
-      data: product,
+    res.json({
+      success: true,
+      message: `Congratulations! You've successfully purchased ${product.name}`,
+      product
     });
   } catch (err) {
     res.status(400).json({
-      status: "Fail",
-      message: err.message,
+      success: false,
+      message: "Purchase failed. Please try again."
     });
   }
 };
 
-/* GET ALL RECORDS (SOLD) */
 exports.getAllRecords = async (req, res) => {
-  const records = await Product.find({ status: "sold" }).sort({
-    purchaseDate: -1,
-  });
+  try {
+    const records = await Product.find({ status: "sold" }).sort({
+      purchaseDate: -1,
+    });
 
-  res.status(200).json({
-    status: "Success",
-    total: records.length,
-    records,
-  });
+    res.json({
+      success: true,
+      message: `Retrieved ${records.length} sold products`,
+      total: records.length,
+      records
+    });
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      message: "Unable to retrieve sales records. Please try again."
+    });
+  }
 };

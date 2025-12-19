@@ -12,94 +12,131 @@ const signToken = (id) => {
   );
 };
 
-/* Signup */
 exports.signup = async (req, res) => {
   try {
+    const { name, email, password, passwordConfirm, role } = req.body;
+
+    if (!name || !email || !password || !passwordConfirm) {
+      return res.status(400).json({
+        success: false,
+        message: "Please fill in all required fields"
+      });
+    }
+
+    if (password !== passwordConfirm) {
+      return res.status(400).json({
+        success: false,
+        message: "Passwords do not match"
+      });
+    }
+
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
+      return res.status(400).json({
+        success: false,
+        message: "Email already registered"
+      });
+    }
+
     const newUser = await User.create({
-      name: req.body.name,
-      email: req.body.email,
-      password: req.body.password,
-      passwordConfirm: req.body.passwordConfirm,
-      role: req.body.role,
+      name,
+      email,
+      password,
+      passwordConfirm,
+      role: role || "user"
     });
 
     const token = signToken(newUser._id);
 
+    res.cookie('token', token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      maxAge: 24 * 60 * 60 * 1000
+    });
+
     res.status(201).json({
-      status: "Success",
+      success: true,
+      message: `Welcome ${newUser.name}! Account created successfully.`,
       token,
-      data: {
-        user: {
-          id: newUser._id,
-          name: newUser.name,
-          email: newUser.email,
-          role: newUser.role,
-        },
-      },
+      user: {
+        id: newUser._id,
+        name: newUser.name,
+        email: newUser.email,
+        role: newUser.role
+      }
     });
   } catch (err) {
+    console.error('Signup error:', err);
     res.status(400).json({
-      status: "Fail",
-      message: err.message,
+      success: false,
+      message: err.message || "Account creation failed"
     });
   }
 };
 
-/* Login */
 exports.login = async (req, res) => {
-  const { email, password } = req.body;
+  try {
+    const { email, password } = req.body;
 
-  if (!email || !password) {
-    return res.status(400).json({
-      status: "Fail",
-      message: "Please provide email and password",
+    if (!email || !password) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter both email and password"
+      });
+    }
+
+    const user = await User.findOne({ email }).select("+password");
+
+    if (!user || !(await user.correctPassword(password, user.password))) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid email or password"
+      });
+    }
+
+    const token = signToken(user._id);
+
+    res.cookie('token', token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      maxAge: 24 * 60 * 60 * 1000
     });
-  }
 
-  const user = await User.findOne({ email }).select("+password");
-
-  if (!user || !(await user.correctPassword(password, user.password))) {
-    return res.status(401).json({
-      status: "Fail",
-      message: "Invalid email or password",
-    });
-  }
-
-  const token = signToken(user._id);
-
-  // Set token as httpOnly cookie for web sessions
-  res.cookie('token', token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    maxAge: 24 * 60 * 60 * 1000 // 24 hours
-  });
-
-  // Check if request expects JSON (API) or redirect (web)
-  if (req.headers.accept && req.headers.accept.includes('application/json')) {
-    return res.status(200).json({
-      status: "Success",
+    res.json({
+      success: true,
+      message: `Welcome back, ${user.name}!`,
       token,
-      data: {
-        user: {
-          id: user._id,
-          name: user.name,
-          email: user.email,
-          role: user.role,
-        },
-      },
+      redirectUrl: process.env.FRONTEND_URL || 'http://localhost:3000/dashboard',
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role
+      }
+    });
+  } catch (err) {
+    console.error('Login error:', err);
+    res.status(500).json({
+      success: false,
+      message: "Login failed. Please try again."
     });
   }
-
-  // Redirect to dashboard/home page for web login
-  res.redirect(process.env.FRONTEND_URL || 'http://localhost:3000/dashboard');
 };
 
 exports.getAllUsers = async (req, res) => {
-  const users = await User.find();
+  try {
+    const users = await User.find().select('-password');
 
-  res.status(200).json({
-    status: "Success",
-    length: users.length,
-    users,
-  });
+    res.json({
+      success: true,
+      message: `Found ${users.length} registered users`,
+      count: users.length,
+      users
+    });
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      message: "Unable to retrieve users. Please try again."
+    });
+  }
 };

@@ -1,95 +1,93 @@
 const Pet = require("../Models/PetModel");
 
-/* GET pets by type */
 exports.getAllPets = async (req, res) => {
   try {
     const { type } = req.params;
-
     const pets = await Pet.find({ type });
 
-    res.status(200).json({
-      status: "Successful",
-      length: pets.length,
-      data: pets,
+    res.json({
+      success: true,
+      message: `Found ${pets.length} ${type} pets`,
+      count: pets.length,
+      pets
     });
   } catch (err) {
     res.status(500).json({
-      status: "Fail",
-      message: err.message,
+      success: false,
+      message: "Unable to fetch pets. Please try again."
     });
   }
 };
 
-/* REGISTER PET */
 exports.registerPet = async (req, res) => {
   try {
     const pet = await Pet.findById(req.params.id);
 
-    if (!pet || pet.status === "registered") {
+    if (!pet) {
+      return res.status(404).json({
+        success: false,
+        message: "Pet not found"
+      });
+    }
+
+    if (pet.status === "registered") {
       return res.status(400).json({
-        status: "Fail",
-        message: "Pet not available",
+        success: false,
+        message: "This pet is already registered"
       });
     }
 
     Object.assign(pet, req.body, { status: "registered" });
     await pet.save();
 
-    res.status(200).json({
-      status: "Success",
-      message: "Pet registered successfully",
-      data: pet,
+    res.json({
+      success: true,
+      message: `${pet.name} has been registered successfully!`,
+      pet
     });
   } catch (err) {
     res.status(400).json({
-      status: "Fail",
-      message: err.message,
+      success: false,
+      message: "Registration failed. Please check your information."
     });
   }
 };
 
-/* ADD NEW PET */
 exports.addPet = async (req, res) => {
   try {
     const newPet = await Pet.create(req.body);
 
     res.status(201).json({
-      status: "Success",
-      message: "Pet added successfully",
-      data: newPet,
+      success: true,
+      message: `${newPet.name} has been added to our pet family!`,
+      pet: newPet
     });
   } catch (err) {
     res.status(400).json({
-      status: "Fail",
-      message: err.message,
+      success: false,
+      message: "Failed to add pet. Please check all required fields."
     });
   }
 };
 
-/* GET ALL RECORDS (ALL PETS) */
 exports.getAllRecords = async (req, res) => {
   try {
-    const records = await Pet.find().sort({
-      createdAt: -1,
-    });
-
-    console.log(`📊 Found ${records.length} pets in database`);
+    const pets = await Pet.find().sort({ createdAt: -1 });
     
-    res.status(200).json({
-      status: "Success",
-      total: records.length,
-      records,
+    res.json({
+      success: true,
+      message: `Retrieved ${pets.length} pets from our database`,
+      total: pets.length,
+      pets
     });
   } catch (err) {
-    console.error('❌ Error in getAllRecords:', err);
     res.status(500).json({
-      status: "Fail",
-      message: err.message,
+      success: false,
+      message: "Unable to retrieve pet records. Please try again."
     });
   }
 };
 
-/* UPDATE PET */
 exports.updatePet = async (req, res) => {
   try {
     const pet = await Pet.findByIdAndUpdate(req.params.id, req.body, {
@@ -99,44 +97,43 @@ exports.updatePet = async (req, res) => {
 
     if (!pet) {
       return res.status(404).json({
-        status: "Fail",
+        success: false,
         message: "Pet not found"
       });
     }
 
-    res.status(200).json({
-      status: "Success",
-      message: "Pet updated successfully",
-      data: pet
+    res.json({
+      success: true,
+      message: `${pet.name}'s information has been updated!`,
+      pet
     });
   } catch (err) {
     res.status(400).json({
-      status: "Fail",
-      message: err.message
+      success: false,
+      message: "Update failed. Please check your information."
     });
   }
 };
 
-/* DELETE PET */
 exports.deletePet = async (req, res) => {
   try {
     const pet = await Pet.findByIdAndDelete(req.params.id);
 
     if (!pet) {
       return res.status(404).json({
-        status: "Fail",
+        success: false,
         message: "Pet not found"
       });
     }
 
-    res.status(200).json({
-      status: "Success",
-      message: "Pet deleted successfully"
+    res.json({
+      success: true,
+      message: `${pet.name} has been removed from our records`
     });
   } catch (err) {
     res.status(400).json({
-      status: "Fail",
-      message: err.message
+      success: false,
+      message: "Unable to delete pet. Please try again."
     });
   }
 };
